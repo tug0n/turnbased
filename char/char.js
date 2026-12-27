@@ -8,6 +8,7 @@ import { CHAR_07, CARDS_07, PASSIVES_07, STIGMATA_07, RELICS_07, ORBS_07 } from 
 import { CHAR_08, CARDS_08, PASSIVES_08, STIGMATA_08, RELICS_08, ORBS_08 } from "./char_08.js";
 import { CHAR_09, CARDS_09, PASSIVES_09, STIGMATA_09, RELICS_09, ORBS_09 } from "./char_09.js";
 import { CHAR_10, CARDS_10, PASSIVES_10, STIGMATA_10, RELICS_10, ORBS_10 } from "./char_10.js";
+import { CHAR_11, CARDS_11, PASSIVES_11, STIGMATA_11, RELICS_11, ORBS_11 } from "./char_11.js";
 
 // 1. Từ điển Nhân vật
 export const CHARACTERS = {
@@ -21,6 +22,7 @@ export const CHARACTERS = {
   char_08: CHAR_08,
   char_09: CHAR_09,
   char_10: CHAR_10,
+  char_11: CHAR_11,
 };
 
 // 2. Từ điển Thẻ bài
@@ -35,6 +37,7 @@ export const CARDS = {
   ...CARDS_08,
   ...CARDS_09,
   ...CARDS_10,
+  ...CARDS_11,
 };
 // 3. Nội tại
 export const PASSIVES = {
@@ -48,6 +51,7 @@ export const PASSIVES = {
   ...PASSIVES_08,
   ...PASSIVES_09,
   ...PASSIVES_10,
+  ...PASSIVES_11,
 };
 // 4. Vết thánh
 export const STIGMATA = {
@@ -61,6 +65,7 @@ export const STIGMATA = {
   ...STIGMATA_08,
   ...STIGMATA_09,
   ...STIGMATA_10,
+  ...STIGMATA_11,
 };
 // 5. Thánh tích
 export const RELICS = {
@@ -74,6 +79,7 @@ export const RELICS = {
   ...RELICS_08,
   ...RELICS_09,
   ...RELICS_10,
+  ...RELICS_11,
 };
 // 6. Tinh cầu
 export const ORBS = {
@@ -87,4 +93,20 @@ export const ORBS = {
   ...ORBS_08,
   ...ORBS_09,
   ...ORBS_10,
+  ...ORBS_11,
+};
+
+// 7. Avatar nhân vật
+export const CHAR_AVATARS = {
+  char_01: "⚡",
+  char_02: "🍃",
+  char_03: "❄️",
+  char_04: "🔮",
+  char_05: "☄️",
+  char_06: "🌪️",
+  char_07: "🌩️",
+  char_08: "🏹",
+  char_09: "🌂",
+  char_10: "🗡️",
+  char_11: "🔥",
 };

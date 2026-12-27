@@ -1,7 +1,12 @@
 import { STATS, EFFECT_TYPES, TRIGGERS, OPS } from "./constants.js";
-import { DAMAGE_GROUP_INFO, DAMAGE_TYPE_INFO } from "./info.js";
-import { CHARACTERS, CARDS, PASSIVES, STIGMATA, RELICS, ORBS } from "./char/char.js";
-import { ENEMIES, ENEMY_SKILLS, ENEMY_PASSIVES } from "./enemy.js";
+import { DAMAGE_GROUP_INFO, DAMAGE_TYPE_INFO, CARD_ICONS } from "./info.js";
+import { CHARACTERS, CARDS, PASSIVES, STIGMATA, RELICS, ORBS, CHAR_AVATARS } from "./char/char.js";
+import { ENEMIES, ENEMY_SKILLS, ENEMY_PASSIVES, ENEMY_AVATARS } from "./enemy.js";
+import {
+  recordBattleResult,
+  getStoryBattleConfig,
+  getAdventureBattleConfig,
+} from "./progression.js";
 
 // ==========================================
 // CẤU HÌNH LUẬT ĐẤU & AVATAR CƠ BẢN
@@ -23,48 +28,9 @@ const TIER_PRIORITY = {
 };
 
 export const AVATARS = {
-  char_01: "⚡",
-  char_02: "🍃",
-  char_03: "❄️",
-  char_04: "🔮",
-  char_05: "☄️",
-  char_06: "🌪️",
-  char_07: "🌩️",
-  char_08: "🏹",
-  char_09: "🌂",
-  char_10: "🗡️",
-  // Normal
-  enemy_01: "🛡️",
-  enemy_02: "🏹",
-  enemy_03: "🐺",
-  enemy_04: "🧪",
-  enemy_05: "❄️",
-  enemy_06: "👻",
-  enemy_07: "🏜️",
-  enemy_08: "🃏",
-  enemy_09: "🪨",
-  enemy_10: "📜",
-  // Elite
-  enemy_elite_01: "⚔️",
-  enemy_elite_02: "🧙‍♂️",
-  enemy_elite_03: "🧊",
-  enemy_elite_04: "👁️",
-  enemy_elite_05: "🔨",
-  enemy_elite_06: "⏳",
-  // Boss
-  enemy_boss_01: "🔥",
-  enemy_boss_02: "👸",
-  enemy_boss_03: "🏛️",
-  enemy_boss_04: "🌌",
-  enemy_boss_05: "🐍",
-  enemy_boss_06: "🕰️",
-  CARD_TYPES: {
-    Attack: "⚔️",
-    Debuff: "🌀",
-    Buff: "✨",
-    Defense: "🛡️",
-    Ultimate: "🌩️",
-  },
+  ...CHAR_AVATARS,
+  ...ENEMY_AVATARS,
+  CARD_TYPES: CARD_ICONS,
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -93,11 +59,6 @@ export function generateRandomEnemyWave() {
   const elites = allEnemies.filter((e) => e.tier === "ELITE").map((e) => e.id);
   const bosses = allEnemies.filter((e) => e.tier === "BOSS").map((e) => e.id);
 
-  // 4 mẫu đội hình quái ngẫu nhiên:
-  // 1) 1 Boss + 3 Normal
-  // 2) 1 Boss + 1 Elite + 1 Normal
-  // 3) 2 Elite + 2 Normal
-  // 4) 2 Boss
   const templates = [
     () => [
       ...pickRandomFrom(normals, 1),
@@ -213,6 +174,7 @@ function buildAllyUnit(charId, instanceId) {
     playstyle: tpl.playstyle,
     damageGroup: tpl.damageGroup,
     damageType: tpl.damageType,
+    noCrit: Boolean(tpl.noCrit),
     avatar: AVATARS[tpl.id] || "🧙",
     passiveInfo: passiveObj
       ? {
@@ -242,7 +204,7 @@ function buildAllyUnit(charId, instanceId) {
   };
 }
 
-function buildEnemyUnit(enemyId, instanceId, displayName) {
+function buildEnemyUnit(enemyId, instanceId, displayName, modifiers = {}) {
   const tpl = ENEMIES[enemyId];
   const stats = {
     [STATS.HP]: 1000,
@@ -259,6 +221,13 @@ function buildEnemyUnit(enemyId, instanceId, displayName) {
     [STATS.MAX_MOXIE]: 0,
     ...tpl.baseStats,
   };
+
+  if (modifiers.hpScale && modifiers.hpScale !== 1) {
+    stats[STATS.HP] = Math.max(1, Math.round(stats[STATS.HP] * modifiers.hpScale));
+  }
+  if (modifiers.atkScale && modifiers.atkScale !== 1) {
+    stats[STATS.ATK] = Math.max(1, Math.round(stats[STATS.ATK] * modifiers.atkScale));
+  }
 
   const passiveObj = tpl.passive ? ENEMY_PASSIVES[tpl.passive] : null;
   const triggeredEffects = [];
@@ -300,7 +269,10 @@ function buildEnemyUnit(enemyId, instanceId, displayName) {
     currentHp: stats[STATS.HP],
     shield: 0,
     shields: [],
-    moxie: 0,
+    moxie: Math.min(
+      stats[STATS.MAX_MOXIE] || 0,
+      Math.max(0, Math.floor(modifiers.startMoxie || 0)),
+    ),
     maxMoxie: stats[STATS.MAX_MOXIE] || 0,
     skills: tpl.skills || [],
     ultimate: tpl.ultimate || null,
@@ -321,6 +293,10 @@ function buildEnemyUnit(enemyId, instanceId, displayName) {
 export const battleState = {
   round: 1,
   phase: "PLAYER_TURN",
+  mode: "FREE",
+  stage: 1,
+  branchId: "CONTINUE",
+  progressReward: null,
   teamAP: BATTLE_CONFIG.DEFAULT_AP,
   maxTeamAP: BATTLE_CONFIG.DEFAULT_AP,
   allies: [],
@@ -359,6 +335,13 @@ export function initBattle({
   allyIds = Object.keys(CHARACTERS).slice(0, 4),
   enemyIds = null,
   onChange,
+  mode = "FREE",
+  stage = 1,
+  branchId = "CONTINUE",
+  enemyHpScale = 1,
+  enemyAtkScale = 1,
+  enemyStartMoxie = {},
+  healAlliesRatio = 0,
 } = {}) {
   onStateChangeCallback = onChange || null;
   actionSeq += 1;
@@ -371,14 +354,31 @@ export function initBattle({
 
   battleState.round = 1;
   battleState.phase = "PLAYER_TURN";
+  battleState.mode = mode;
+  battleState.stage = stage;
+  battleState.branchId = branchId;
+  battleState.progressReward = null;
   battleState.maxTeamAP = BATTLE_CONFIG.DEFAULT_AP;
   battleState.teamAP = BATTLE_CONFIG.DEFAULT_AP;
   battleState.allies = allyIds.map((id, i) => buildAllyUnit(id, `ally_${i}`));
+  if (healAlliesRatio > 0) {
+    for (const ally of battleState.allies) {
+      ally.currentHp = Math.min(
+        ally.maxHp,
+        ally.currentHp + Math.round(ally.maxHp * healAlliesRatio),
+      );
+    }
+  }
   battleState.enemies = finalEnemyIds.map((id, i) => {
     const baseName = ENEMIES[id].name;
     const countSame = finalEnemyIds.filter((e) => e === id).length;
     const label = countSame > 1 ? `${baseName} #${i + 1}` : baseName;
-    return buildEnemyUnit(id, `enemy_${i}`, label);
+    const instanceId = `enemy_${i}`;
+    return buildEnemyUnit(id, instanceId, label, {
+      hpScale: enemyHpScale,
+      atkScale: enemyAtkScale,
+      startMoxie: enemyStartMoxie?.[instanceId] || 0,
+    });
   });
   battleState.selectedAllyIndex = 0;
   battleState.selectedTargetIndex = 0;
@@ -389,7 +389,6 @@ export function initBattle({
     `⚔️ Trận đấu bắt đầu! Hiệp 1 — Lượt của bạn (AP: ${battleState.teamAP}/${battleState.maxTeamAP}).`,
   );
 
-  // Cộng hiệu ứng ALWAYS toàn đội từ Vết thánh (VD: Nhà tiên tri +10% elementalDmg cả team)
   for (const ally of battleState.allies) {
     const tpl = CHARACTERS[ally.templateId];
     const stigma = tpl.stigmata ? STIGMATA[tpl.stigmata] : null;
@@ -418,6 +417,20 @@ export function initBattle({
   notifyUI();
 }
 
+export function initStoryBattle(stageNumber, onChange) {
+  const cfg = getStoryBattleConfig(stageNumber);
+  if (!cfg) return false;
+  initBattle({ ...cfg, onChange });
+  return true;
+}
+
+export function initAdventureBattle(onChange) {
+  const cfg = getAdventureBattleConfig();
+  if (!cfg) return false;
+  initBattle({ ...cfg, onChange });
+  return true;
+}
+
 function notifyUI() {
   if (typeof onStateChangeCallback === "function") {
     onStateChangeCallback(battleState);
@@ -439,6 +452,12 @@ export function isWeakTo(enemy, ally) {
   return (
     Array.isArray(enemy.weaknesses) &&
     enemy.weaknesses.includes(ally.damageType)
+  );
+}
+
+function getDotStacks(unit, dotId = null) {
+  return (unit.debuffs || []).filter(
+    (d) => d.type === EFFECT_TYPES.DOT && (!dotId || d.id === dotId),
   );
 }
 
@@ -487,6 +506,22 @@ function triggerAllyBouncePassives(context = {}) {
   }
 }
 
+function triggerAnyDotAppliedPassives(caster, target, dotId, context = {}) {
+  const { pushPopup, passiveIds } = context;
+  for (const ally of battleState.allies) {
+    if (ally.isDead) continue;
+    for (const ef of ally.triggeredEffects) {
+      const triggers = Array.isArray(ef.trigger) ? ef.trigger : [ef.trigger];
+      if (!triggers.includes("ON_ANY_DOT_APPLIED")) continue;
+      if (ef.type === EFFECT_TYPES.STAT_UP) {
+        addBuff(ally, ef);
+        if (pushPopup) pushPopup(ally.instanceId, `🔥 ${ef.name}`, "passive");
+        if (passiveIds) passiveIds.add(ally.instanceId);
+      }
+    }
+  }
+}
+
 function syncShieldTotal(unit) {
   unit.shields = unit.shields.filter((s) => s.amount > 0 && s.duration > 0);
   unit.shield = unit.shields.reduce((sum, s) => sum + s.amount, 0);
@@ -502,13 +537,11 @@ export function getEffectiveStat(unit, statKey) {
     if (b.type && b.type !== EFFECT_TYPES.STAT_UP) continue;
     const count = b.independentStacks ? b.stackTimers.length : b.stacks || 1;
 
-    // Buff gộp nhiều chỉ số (VD: Skill 3 Phụ Hộ Giả +15% Heal Bonus & +15% Shield Bonus)
     if (b.multiStats && b.multiStats[statKey] !== undefined) {
       if (b.op === OPS.PERCENT) pctTotal += b.multiStats[statKey] * count;
       else addTotal += b.multiStats[statKey] * count;
     }
 
-    // Buff theo nhóm sát thương (VD: Hộ Mệnh Chỉ: Nguyên tố +15% DEF Pen, Siêu thực +12% RES Pen)
     if (b.groupStatBonus && unit.damageGroup) {
       const gBonus = b.groupStatBonus[unit.damageGroup];
       if (gBonus && gBonus.stat === statKey) {
@@ -529,7 +562,6 @@ export function getEffectiveStat(unit, statKey) {
     if (d.op === OPS.PERCENT) pctTotal += sign * d.value;
   }
 
-  // Aura từ đồng minh khi unit đang có Khiên (VD: Pháp Sư Lôi +12% dmgReduction, +15% critDmg)
   if (unit.side === "ALLY" && unit.shield > 0) {
     for (const provider of battleState.allies) {
       if (provider.isDead) continue;
@@ -628,7 +660,15 @@ function calculateDamage(
   customMultiplier = null,
   options = {},
 ) {
-  const atk = getEffectiveStat(attacker, STATS.ATK);
+  const isDotDamage = Boolean(options.isDotDamage || card?.isDotDamage);
+  const disableCrit = Boolean(
+    attacker.noCrit || card?.noCrit || options.noCrit || isDotDamage,
+  );
+
+  const atk =
+    options.overrideAtk !== undefined
+      ? options.overrideAtk
+      : getEffectiveStat(attacker, STATS.ATK);
   const def = getEffectiveStat(defender, STATS.DEF);
   const res = getEffectiveStat(defender, STATS.DMG_RES);
   const dmgReduction = getEffectiveStat(defender, STATS.DMG_REDUCTION);
@@ -645,7 +685,6 @@ function calculateDamage(
   if (groupKey) dmgBonus += getEffectiveStat(attacker, groupKey);
   if (typeKey) dmgBonus += getEffectiveStat(attacker, typeKey);
 
-  // Debuff đặc thù theo người gắn (VD: "Giả Chiến") & debuff khuếch đại Bounce (VD: "Ngắm Bắn")
   for (const d of defender.debuffs) {
     if (
       d.ownerBonusStat &&
@@ -669,12 +708,13 @@ function calculateDamage(
     }
   }
 
-  // Hiệu ứng ON_CALC_DAMAGE áp dụng TRƯỚC khi roll Crit
+  const dotStackBestBonus = {};
   for (const ef of attacker.triggeredEffects) {
     if (ef.trigger !== TRIGGERS.ON_CALC_DAMAGE) continue;
     const cond = ef.condition || {};
     if (cond.onCrit) continue;
     if (cond.onBounce && !options.isBounce) continue;
+    if (cond.isDotDamage && !isDotDamage) continue;
     if (cond.cardType && card?.type !== cond.cardType) continue;
     if (
       cond.targetMinDebuffs &&
@@ -690,12 +730,30 @@ function calculateDamage(
     )
       continue;
 
+    if (cond.targetMinDotStacks) {
+      const stacksCount = getDotStacks(defender, cond.targetMinDotStacks.dotId).length;
+      if (stacksCount < cond.targetMinDotStacks.count) continue;
+      const tierKey = `${cond.targetMinDotStacks.dotId}:${ef.stat}`;
+      if (
+        dotStackBestBonus[tierKey] === undefined ||
+        ef.value > dotStackBestBonus[tierKey].value
+      ) {
+        dotStackBestBonus[tierKey] = { stat: ef.stat, value: ef.value };
+      }
+      continue;
+    }
+
     if (ef.stat === STATS.CRIT_RATE) critRate += ef.value;
     if (ef.stat === STATS.CRIT_DMG) critDmg += ef.value;
     if (ef.stat === STATS.DMG_DEALT) dmgBonus += ef.value;
   }
 
-  // Aura từ đồng minh (VD: Phúc Lành Cổ Thụ của char_02)
+  for (const best of Object.values(dotStackBestBonus)) {
+    if (best.stat === STATS.CRIT_RATE) critRate += best.value;
+    if (best.stat === STATS.CRIT_DMG) critDmg += best.value;
+    if (best.stat === STATS.DMG_DEALT) dmgBonus += best.value;
+  }
+
   if (attacker.side === "ALLY") {
     for (const provider of battleState.allies) {
       if (provider.isDead) continue;
@@ -714,9 +772,8 @@ function calculateDamage(
     customMultiplier !== null ? customMultiplier : card?.multiplier || 1.0,
   );
 
-  const isCrit = Math.random() * 100 < critRate;
+  const isCrit = disableCrit ? false : Math.random() * 100 < critRate;
 
-  // Hiệu ứng ON_CALC_DAMAGE chỉ kích hoạt KHI CRIT THÀNH CÔNG (VD: Vết Thánh Viêm Hỏa +25% dmgDealt)
   if (isCrit) {
     for (const ef of attacker.triggeredEffects) {
       if (ef.trigger !== TRIGGERS.ON_CALC_DAMAGE) continue;
@@ -733,12 +790,10 @@ function calculateDamage(
 
   const rawDmg = atk * mult * (1 + dmgBonus / 100) * critMult;
 
-  // DEF Pen: giảm % DEF thực của mục tiêu
   const effectiveDef = def * Math.max(0, 1 - defPen / 100);
   const defMult =
     BATTLE_CONFIG.DEF_CONSTANT / (BATTLE_CONFIG.DEF_CONSTANT + effectiveDef);
 
-  // RES Pen: trừ thẳng vào RES (cho phép RES xuống âm -> tạo multiplier riêng khuếch đại sát thương)
   const effectiveRes = res - resPen;
   const resMult = Math.max(0, 1 - effectiveRes / 100);
 
@@ -844,6 +899,15 @@ function addBuff(unit, effect, extra = {}) {
     if (!existing.isSpecialStack) {
       existing.duration = Math.max(existing.duration, effect.duration);
     }
+    if (
+      !existing.isSpecialStack &&
+      !effect.maxStacks &&
+      effect.value !== undefined &&
+      effect.op === existing.op &&
+      effect.stat === existing.stat
+    ) {
+      existing.value = Math.max(existing.value || 0, effect.value);
+    }
     if (effect.maxStacks) {
       existing.stacks = Math.min(
         effect.maxStacks,
@@ -910,7 +974,13 @@ function gainSpecialStack(unit, stackId, amount = 1, pushPopup, passiveIds) {
   return gained;
 }
 
-function addDebuff(target, effect, sourceAtk, sourceInstanceId = null) {
+function addDebuff(
+  target,
+  effect,
+  sourceAtk,
+  sourceInstanceId = null,
+  context = {},
+) {
   if (effect.type === EFFECT_TYPES.CONTROL) {
     const blockerIdx = target.buffs.findIndex((b) => b.blocksControl);
     if (blockerIdx !== -1) {
@@ -918,6 +988,37 @@ function addDebuff(target, effect, sourceAtk, sourceInstanceId = null) {
       return { blocked: true, blocker };
     }
   }
+
+  if (effect.type === EFFECT_TYPES.DOT) {
+    const dotId = effect.dotId || effect.id || "dot_default";
+    const maxCap = effect.maxStacksPerTarget || (dotId === "burn" ? 25 : 99);
+    const stacksToApply = effect.stacksToApply || 1;
+    let addedCount = 0;
+
+    for (let i = 0; i < stacksToApply; i++) {
+      const currentStacks = getDotStacks(target, dotId);
+      if (currentStacks.length >= maxCap) break;
+      target.debuffs.push({
+        id: dotId,
+        name: effect.name || "Thiêu đốt",
+        type: EFFECT_TYPES.DOT,
+        multiplier: effect.multiplier || 25,
+        sourceAtk: sourceAtk || 0,
+        sourceInstanceId,
+        duration: effect.duration || 2,
+      });
+      addedCount += 1;
+    }
+
+    if (addedCount > 0) {
+      const caster = battleState.allies.find(
+        (a) => a.instanceId === sourceInstanceId,
+      );
+      triggerAnyDotAppliedPassives(caster, target, dotId, context);
+    }
+    return { addedCount };
+  }
+
   const existing = target.debuffs.find((d) => d.id === effect.id);
   if (existing) {
     existing.duration = Math.max(existing.duration, effect.duration);
@@ -943,7 +1044,6 @@ function addDebuff(target, effect, sourceAtk, sourceInstanceId = null) {
   }
 }
 
-// Kiểm tra nội tại Cộng Hưởng Băng (char_03): đồng minh có >= 2 loại Buff khác nhau -> nhận +20% dmgDealt trong 2 hiệp
 function checkTeamBuffPassives(context = {}) {
   const { pushPopup, passiveIds } = context;
   for (const provider of battleState.allies) {
@@ -975,7 +1075,6 @@ function checkTeamBuffPassives(context = {}) {
   }
 }
 
-// Nội tại kích hoạt khi đồng minh bất kỳ nổ Chí mạng (VD: Ngọn Lửa Cuồng Nộ của char_05)
 function triggerAllyCritPassives(context = {}) {
   const { pushPopup, passiveIds } = context;
   for (const ally of battleState.allies) {
@@ -990,7 +1089,6 @@ function triggerAllyCritPassives(context = {}) {
   }
 }
 
-// Nội tại / Tinh cầu kích hoạt khi ĐỒNG MINH KHÁC thi triển Ultimate (VD: Chiến binh Phong)
 function triggerOtherAllyUltPassives(caster, context = {}) {
   const { pushPopup, passiveIds, affectedIds } = context;
   let followUpCrit = false;
@@ -1006,7 +1104,6 @@ function triggerOtherAllyUltPassives(caster, context = {}) {
       const usedCount = ally.triggerCountsThisRound[ef.id] || 0;
       if (usedCount >= maxPerRound) continue;
 
-      // 1) Hồi Moxie từ Tinh cầu (VD: Tinh Cầu Phong)
       if (ef.type === EFFECT_TYPES.REGEN && ef.stat === STATS.MOXIE) {
         ally.triggerCountsThisRound[ef.id] = usedCount + 1;
         gainMoxie(ally, ef.value, { pushPopup, passiveIds });
@@ -1016,7 +1113,6 @@ function triggerOtherAllyUltPassives(caster, context = {}) {
         addLog(`🔋 ${ally.name} hồi +${ef.value} Moxie từ [${ef.name}].`);
       }
 
-      // 2) Buff chỉ số khi đồng minh khác dùng Ult (VD: +18% Crit Rate của Chiến binh Phong)
       if (ef.type === EFFECT_TYPES.STAT_UP && !ef.followUpBounceMultiplier) {
         ally.triggerCountsThisRound[ef.id] = usedCount + 1;
         addBuff(ally, ef);
@@ -1027,7 +1123,6 @@ function triggerOtherAllyUltPassives(caster, context = {}) {
         );
       }
 
-      // 3) Passive Chiến binh Phong: tăng +24% Crit DMG (2 stack độc lập) rồi đánh Bounce 150% ATK (tối đa 2 lần/hiệp)
       if (ef.followUpBounceMultiplier) {
         ally.triggerCountsThisRound[ef.id] = usedCount + 1;
         addBuff(ally, ef);
@@ -1074,7 +1169,6 @@ function triggerOtherAllyUltPassives(caster, context = {}) {
   return followUpCrit;
 }
 
-// Nội tại kích hoạt khi đồng minh bất kỳ bị dính hiệu ứng Khống chế (VD: Pháp Sư Lôi hồi +1 Moxie, 1 lần/hiệp)
 function triggerAllyControlledPassives(context = {}) {
   const { pushPopup, passiveIds } = context;
   for (const ally of battleState.allies) {
@@ -1098,7 +1192,6 @@ function triggerAllyControlledPassives(context = {}) {
   }
 }
 
-// Nội tại kích hoạt TRƯỚC khi đồng minh thi triển Ultimate (VD: Phụ Hộ Giả buff DMG Reduction & Crit DMG khi có Hộ Mệnh Chỉ)
 function triggerBeforeAllyUltPassives(caster, context = {}) {
   const { pushPopup, passiveIds } = context;
   if (!caster || caster.isDead) return;
@@ -1142,6 +1235,7 @@ function runTriggers(unit, triggerName, context = {}) {
     if (ef.target === "QUALIFIED_ALLIES") continue;
     if (ef.damageLostPerStack) continue;
     if (ef.isSpecialStack) continue;
+    if (triggerName === TRIGGERS.ON_CALC_DAMAGE) continue;
 
     const cond = ef.condition || {};
     if (cond.isUlt && !context.isUlt) continue;
@@ -1172,9 +1266,27 @@ function runTriggers(unit, triggerName, context = {}) {
         continue;
     }
 
-    if (ef.oncePerRound || ef.id === "passive_regen_hp") {
+    if (ef.maxTriggersPerRound) {
+      const used = unit.triggerCountsThisRound[ef.id] || 0;
+      if (used >= ef.maxTriggersPerRound) continue;
+      unit.triggerCountsThisRound[ef.id] = used + 1;
+    } else if (ef.oncePerRound || ef.id === "passive_regen_hp") {
       if (unit.usedOncePerRound[ef.id]) continue;
       unit.usedOncePerRound[ef.id] = true;
+    }
+
+    if (ef.type === EFFECT_TYPES.DOT && context.primaryTarget && !context.primaryTarget.isDead) {
+      addDebuff(
+        context.primaryTarget,
+        ef,
+        getEffectiveStat(unit, STATS.ATK),
+        unit.instanceId,
+        { pushPopup, passiveIds },
+      );
+      if (pushPopup) pushPopup(context.primaryTarget.instanceId, `🔥 +${ef.stacksToApply || 1} ${ef.name}`, "debuff");
+      if (passiveIds) passiveIds.add(unit.instanceId);
+      addLog(`🔥 [${ef.name}] gắn thêm ${ef.stacksToApply || 1} tầng Thiêu đốt lên ${context.primaryTarget.name}.`);
+      continue;
     }
 
     let recipients = [unit];
@@ -1188,15 +1300,21 @@ function runTriggers(unit, triggerName, context = {}) {
       recipients = lowest ? [lowest] : [];
     }
 
+    let precomputedEf = ef;
+    if (
+      ef.type === EFFECT_TYPES.STAT_UP &&
+      ef.scaleCasterStat &&
+      ef.scaleMultiplier
+    ) {
+      const scaledVal = Math.round(
+        getEffectiveStat(unit, ef.scaleCasterStat) * ef.scaleMultiplier,
+      );
+      precomputedEf = { ...ef, value: scaledVal };
+    }
+
     for (const targetUnit of recipients) {
       if (ef.type === EFFECT_TYPES.STAT_UP) {
-        let finalEf = ef;
-        if (ef.scaleCasterStat && ef.scaleMultiplier) {
-          const scaledVal = Math.round(
-            getEffectiveStat(unit, ef.scaleCasterStat) * ef.scaleMultiplier,
-          );
-          finalEf = { ...ef, value: scaledVal };
-        }
+        const finalEf = precomputedEf;
         addBuff(targetUnit, finalEf);
         if (pushPopup)
           pushPopup(targetUnit.instanceId, `✨ ${finalEf.name}`, "passive");
@@ -1279,7 +1397,6 @@ export function selectTarget(enemyIndex) {
 
 export function canUseCard(ally, cardId) {
   if (battleState.phase !== "PLAYER_TURN" || !ally || ally.isDead) return false;
-  // Nhân vật bị khống chế (VD: Đóng Băng) không thể dùng thẻ bài
   if (ally.debuffs.some((d) => d.type === EFFECT_TYPES.CONTROL)) return false;
   const card = CARDS[cardId];
   if (!card) return false;
@@ -1377,18 +1494,32 @@ function applyCardEffectsToTarget(ally, t, card, pushPopup, passiveIds) {
       t.side === "ENEMY" &&
       !t.isDead
     ) {
-      addDebuff(t, ef, getEffectiveStat(ally, STATS.ATK), ally.instanceId);
-      const icon = ef.type === EFFECT_TYPES.CONTROL ? "❄️" : "🌀";
-      pushPopup(t.instanceId, `${icon} ${ef.name}`, "debuff");
-      addLog(
-        `   ↳ Gắn debuff [${ef.name}] lên ${t.name} (${ef.duration} hiệp).`,
+      const res = addDebuff(
+        t,
+        ef,
+        getEffectiveStat(ally, STATS.ATK),
+        ally.instanceId,
+        { pushPopup, passiveIds },
       );
-      runTriggers(ally, TRIGGERS.ON_APPLY_DEBUFF, {
-        debuffId: ef.id,
-        target: t,
-        pushPopup,
-        passiveIds,
-      });
+      if (ef.type === EFFECT_TYPES.DOT) {
+        const added = res?.addedCount || 0;
+        if (added > 0) {
+          pushPopup(t.instanceId, `🔥 +${added} ${ef.name}`, "debuff");
+          addLog(`   ↳ 🔥 Gắn +${added} tầng [${ef.name}] lên ${t.name} (${ef.duration} hiệp).`);
+        }
+      } else {
+        const icon = ef.type === EFFECT_TYPES.CONTROL ? "❄️" : "🌀";
+        pushPopup(t.instanceId, `${icon} ${ef.name}`, "debuff");
+        addLog(
+          `   ↳ Gắn debuff [${ef.name}] lên ${t.name} (${ef.duration} hiệp).`,
+        );
+        runTriggers(ally, TRIGGERS.ON_APPLY_DEBUFF, {
+          debuffId: ef.id,
+          target: t,
+          pushPopup,
+          passiveIds,
+        });
+      }
     }
   }
 }
@@ -1491,9 +1622,15 @@ export function playPlayerCard(allyIndex, cardId) {
     triggerBeforeAllyUltPassives(ally, { pushPopup, passiveIds });
   }
 
+  const primaryEnemyTarget =
+    battleState.enemies[targetIdx] && !battleState.enemies[targetIdx].isDead
+      ? battleState.enemies[targetIdx]
+      : battleState.enemies.find((e) => !e.isDead);
+
   runTriggers(ally, TRIGGERS.ON_ACTION, {
     card,
     isUlt,
+    primaryTarget: primaryEnemyTarget,
     pushPopup,
     passiveIds,
   });
@@ -1550,6 +1687,71 @@ export function playPlayerCard(allyIndex, cardId) {
       );
 
       if (!t.isDead) runTriggers(t, TRIGGERS.ON_HIT, { pushPopup, passiveIds });
+    }
+
+    if (card.perTargetDotMultiplier && t.side === "ENEMY" && !t.isDead) {
+      const { dotId, multiplierPerStack, maxStacksCounted = 25 } =
+        card.perTargetDotMultiplier;
+      const stacks = Math.min(maxStacksCounted, getDotStacks(t, dotId).length);
+      if (stacks > 0) {
+        const totalMult = stacks * multiplierPerStack;
+        const { damage, isWeakness } = calculateDamage(ally, t, card, totalMult, {
+          isDotDamage: true,
+          noCrit: true,
+        });
+        applyDamage(t, damage);
+        if (ally.matchStats) ally.matchStats.damageDealt += damage;
+        pushPopup(
+          t.instanceId,
+          `🔥${isWeakness ? "⬆️" : ""}-${damage}`,
+          "dot",
+        );
+        addLog(
+          `   ↳ 🔥 [${card.name}] tính ${stacks} tầng Thiêu đốt trên ${t.name} (${totalMult}% ATK) → ${damage} ST DOT${isWeakness ? " ⬆️KHẮC HỆ" : ""}.`,
+        );
+      }
+    }
+
+    if (card.detonateDot && t.side === "ENEMY" && !t.isDead) {
+      const { dotId, bonusMultiplier = 0, reduceDurationBy = 1 } =
+        card.detonateDot;
+      const matchingDots = getDotStacks(t, dotId);
+      if (matchingDots.length > 0) {
+        const def = getEffectiveStat(t, STATS.DEF);
+        const res = getEffectiveStat(t, STATS.DMG_RES);
+        const defMult =
+          BATTLE_CONFIG.DEF_CONSTANT / (BATTLE_CONFIG.DEF_CONSTANT + def);
+        const resMult = Math.max(0, 1 - res / 100);
+
+        let totalDetonateDmg = 0;
+        for (const d of matchingDots) {
+          const baseMult = normalizeDamageMultiplier(d.multiplier || 25);
+          const extraMult = normalizeDamageMultiplier(bonusMultiplier);
+          const atkForDot = d.sourceAtk || getEffectiveStat(ally, STATS.ATK);
+          totalDetonateDmg += Math.max(
+            1,
+            Math.round(
+              atkForDot * (baseMult + extraMult) * defMult * resMult,
+            ),
+          );
+          d.duration -= reduceDurationBy;
+        }
+
+        t.debuffs = t.debuffs.filter(
+          (d) =>
+            !(
+              d.type === EFFECT_TYPES.DOT &&
+              d.id === dotId &&
+              d.duration <= 0
+            ),
+        );
+        applyDamage(t, totalDetonateDmg);
+        if (ally.matchStats) ally.matchStats.damageDealt += totalDetonateDmg;
+        pushPopup(t.instanceId, `💥🔥-${totalDetonateDmg}`, "dot");
+        addLog(
+          `   ↳ 💥🔥 Kích nổ ${matchingDots.length} tầng Thiêu đốt trên ${t.name} → ${totalDetonateDmg} ST DOT (giảm ${reduceDurationBy} hiệp).`,
+        );
+      }
     }
 
     if (!card.applyEffectsBeforeDamage) {
@@ -1891,7 +2093,6 @@ async function runEnemyTurn() {
       `🔄 Hiệp ${battleState.round} bắt đầu! Hồi đầy ${battleState.teamAP} AP.`,
     );
 
-    // Kích hoạt đầu hiệp cho đồng minh
     for (const unit of battleState.allies) {
       if (unit.isDead) continue;
       runTriggers(unit, TRIGGERS.TURN_START);
@@ -1914,7 +2115,6 @@ async function runEnemyTurn() {
       unit.damageLostThisRound = 0;
     }
 
-    // Kích hoạt đầu hiệp cho kẻ địch (VD: Hỏa Ngục Tế Tư hồi HP, Thực Thể Hư Không hồi Moxie)
     for (const enemy of battleState.enemies) {
       if (enemy.isDead) continue;
       runTriggers(enemy, TRIGGERS.TURN_START);
@@ -1933,7 +2133,6 @@ async function processEndOfRound() {
     popups[unitId].push({ text, kind });
   };
 
-  // Hiệu ứng cuối hiệp cấp toàn đội từ Vết thánh (VD: Pháp Sư Lôi hồi 10% HP cho đồng minh thấp máu nhất nếu team có Khiên)
   const anyAllyHasShield = battleState.allies.some((a) => !a.isDead && a.shield > 0);
   if (anyAllyHasShield) {
     for (const provider of battleState.allies) {
@@ -1989,8 +2188,10 @@ async function processEndOfRound() {
       }
     }
 
-    for (const d of unit.debuffs) {
-      if (d.type === EFFECT_TYPES.DOT && !unit.isDead) {
+    const dotStacks = unit.debuffs.filter((d) => d.type === EFFECT_TYPES.DOT);
+    if (dotStacks.length > 0 && !unit.isDead) {
+      let totalDotDmg = 0;
+      for (const d of dotStacks) {
         const def = getEffectiveStat(unit, STATS.DEF);
         const res = getEffectiveStat(unit, STATS.DMG_RES);
         const raw =
@@ -2005,17 +2206,20 @@ async function processEndOfRound() {
               Math.max(0, 1 - res / 100),
           ),
         );
-        applyDamage(unit, dotDmg);
+        totalDotDmg += dotDmg;
         if (d.sourceInstanceId) {
           const caster = battleState.allies.find(
             (a) => a.instanceId === d.sourceInstanceId,
           );
           if (caster?.matchStats) caster.matchStats.damageDealt += dotDmg;
         }
-        dotIds.add(unit.instanceId);
-        pushPopup(unit.instanceId, `🔥 -${dotDmg}`, "dot");
-        addLog(`🔥 ${unit.name} chịu ${dotDmg} sát thương từ [${d.name}].`);
       }
+      applyDamage(unit, totalDotDmg);
+      dotIds.add(unit.instanceId);
+      pushPopup(unit.instanceId, `🔥 -${totalDotDmg}`, "dot");
+      addLog(
+        `🔥 ${unit.name} chịu ${totalDotDmg} sát thương từ ${dotStacks.length} tầng DOT.`,
+      );
     }
 
     for (const s of unit.shields) {
@@ -2063,11 +2267,41 @@ function checkBattleEnd() {
   if (allEnemiesDead) {
     battleState.phase = "VICTORY";
     addLog("🏆 CHIẾN THẮNG! Toàn bộ kẻ địch đã bị tiêu diệt.");
+    if (battleState.mode === "STORY" || battleState.mode === "ADVENTURE") {
+      const reward = recordBattleResult({
+        mode: battleState.mode,
+        stage: battleState.stage,
+        isVictory: true,
+        round: battleState.round,
+        matchStats: battleState.allies.map((a) => a.matchStats),
+        branchId: battleState.branchId,
+        alliesAlive: battleState.allies.filter((a) => !a.isDead).length,
+      });
+      battleState.progressReward = reward;
+      addLog(
+        `🪙 Nhận +${reward.tokensEarned} Token (Tổng: ${reward.totalTokens}).${reward.newlyUnlockedFeatures.length ? ` Mở khóa: ${reward.newlyUnlockedFeatures.join(", ")}!` : ""}`,
+      );
+    }
     return true;
   }
   if (allAlliesDead) {
     battleState.phase = "DEFEAT";
     addLog("💀 THẤT BẠI! Đội hình của bạn đã bị hạ gục.");
+    if (battleState.mode === "STORY" || battleState.mode === "ADVENTURE") {
+      const reward = recordBattleResult({
+        mode: battleState.mode,
+        stage: battleState.stage,
+        isVictory: false,
+        round: battleState.round,
+        matchStats: battleState.allies.map((a) => a.matchStats),
+        branchId: battleState.branchId,
+        alliesAlive: 0,
+      });
+      battleState.progressReward = reward;
+      if (reward.tokensEarned > 0) {
+        addLog(`🪙 Nhận +${reward.tokensEarned} Token quy đổi (Tổng: ${reward.totalTokens}).`);
+      }
+    }
     return true;
   }
   return false;

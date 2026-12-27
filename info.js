@@ -214,4 +214,21 @@ export const EFFECT_INFO = {
     description:
       "Đồng minh hệ Nguyên tố tăng +15% DEF Pen; đồng minh hệ Siêu thực tăng +12% RES Pen. Khi dùng Ultimate sẽ kích hoạt Lời Thề Phụ Hộ.",
   },
+  burn: {
+    icon: "🔥",
+    category: "DOT (Thiêu đốt)",
+    description:
+      "Gây sát thương theo lượt cuối hiệp (mặc định 25% ATK). Có thể xếp chồng độc lập tối đa 25 tầng trên mỗi mục tiêu.",
+  },
+};
+
+// ==========================================
+// 5. ICON LOẠI THẺ BÀI
+// ==========================================
+export const CARD_ICONS = {
+  Attack: "⚔️",
+  Debuff: "🌀",
+  Buff: "✨",
+  Defense: "🛡️",
+  Ultimate: "🌩️",
 };

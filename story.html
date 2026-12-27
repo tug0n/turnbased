@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Story Mode — Turn-Based Battle Arena</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" />
+    <link rel="stylesheet" href="./fantasy-theme.css" />
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Segoe UI", sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: #060913;
+            color: #f8fafc;
+            padding: 18px 16px 40px;
+        }
+
+        .page-wrap {
+            max-width: 1120px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .topbar {
+            background: rgba(15, 23, 42, 0.94);
+            border: 1px solid rgba(250, 204, 21, 0.35);
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .topbar-title {
+            font-size: 19px;
+            font-weight: 900;
+            color: #fde047;
+        }
+
+        .topbar-sub {
+            font-size: 12.5px;
+            color: #cbd5e1;
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .token-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(120, 53, 15, 0.65);
+            border: 1px solid #f59e0b;
+            color: #fef08a;
+            font-weight: 800;
+            font-size: 13px;
+        }
+
+        .nav-btn {
+            text-decoration: none;
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-weight: 700;
+            font-size: 12.5px;
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            transition: 0.15s;
+        }
+
+        .nav-btn:hover {
+            filter: brightness(1.1);
+            color: #fff;
+        }
+
+        .nav-btn.active {
+            background: linear-gradient(135deg, #d97706, #b45309);
+            border-color: #fde047;
+            color: #fff;
+        }
+
+        .fixed-team-box {
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 14px;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .fixed-team-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .fixed-badge {
+            font-size: 11.5px;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(14, 116, 144, 0.35);
+            border: 1px solid #38bdf8;
+            color: #bae6fd;
+        }
+
+        .fixed-team-row {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        @media (max-width: 720px) {
+            .fixed-team-row {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        .member-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(10, 15, 28, 0.9);
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 8px 10px;
+        }
+
+        .member-avatar {
+            font-size: 24px;
+        }
+
+        .member-name {
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .member-sub {
+            font-size: 11px;
+            color: #94a3b8;
+        }
+
+        .stages-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .stage-card {
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: stretch;
+            flex-wrap: wrap;
+            gap: 14px;
+        }
+
+        .stage-card.cleared {
+            border-color: rgba(74, 222, 128, 0.55);
+        }
+
+        .stage-card.locked {
+            opacity: 0.65;
+        }
+
+        .stage-main {
+            flex: 1;
+            min-width: 260px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .stage-head {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .stage-num {
+            font-size: 12px;
+            font-weight: 900;
+            padding: 3px 9px;
+            border-radius: 6px;
+            background: #b45309;
+            color: #fef08a;
+        }
+
+        .stage-title {
+            font-size: 17px;
+            font-weight: 900;
+            color: #f8fafc;
+        }
+
+        .status-pill {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .status-pill.cleared {
+            background: rgba(22, 101, 52, 0.6);
+            border: 1px solid #4ade80;
+            color: #bbf7d0;
+        }
+
+        .status-pill.ready {
+            background: rgba(3, 105, 161, 0.5);
+            border: 1px solid #38bdf8;
+            color: #bae6fd;
+        }
+
+        .status-pill.locked {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid #64748b;
+            color: #cbd5e1;
+        }
+
+        .stage-tips {
+            margin: 0;
+            padding-left: 18px;
+            color: #cbd5e1;
+            font-size: 12.5px;
+            line-height: 1.5;
+        }
+
+        .stage-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 11.5px;
+        }
+
+        .meta-tag {
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid #475569;
+            color: #e2e8f0;
+        }
+
+        .meta-tag.token {
+            color: #fde047;
+            border-color: rgba(245, 158, 11, 0.6);
+        }
+
+        .stage-side {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 8px;
+            min-width: 150px;
+        }
+
+        .btn-play {
+            border: none;
+            border-radius: 9px;
+            padding: 10px 18px;
+            font-weight: 800;
+            font-size: 13.5px;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #0f172a;
+            cursor: pointer;
+            text-decoration: none;
+            transition: 0.15s;
+        }
+
+        .btn-play:hover {
+            filter: brightness(1.08);
+            color: #0f172a;
+        }
+
+        .btn-play.disabled {
+            background: #334155;
+            color: #94a3b8;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .adventure-box {
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(192, 132, 252, 0.45);
+            border-radius: 14px;
+            padding: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page-wrap">
+        <header class="topbar">
+            <div>
+                <div class="topbar-title">🗺️ STORY MODE (5 MÀN KHỞI ĐẦU)</div>
+                <div class="topbar-sub" id="story-progress-sub">Tiến độ: 0 / 5 màn đã vượt qua</div>
+            </div>
+            <div class="topbar-actions">
+                <span class="token-pill">🪙 <span id="story-token-count">0</span> Token</span>
+                <a class="nav-btn" href="./home.html">🏠 Sảnh chờ</a>
+                <a class="nav-btn active" href="./story.html">🗺️ Story</a>
+                <a class="nav-btn" href="./shop.html">🛒 Token Shop</a>
+                <a class="nav-btn" href="./char.html">🧙 Nhân vật</a>
+            </div>
+        </header>
+
+        <section class="fixed-team-box">
+            <div class="fixed-team-head">
+                <div style="font-weight:800; font-size:14px;">🛡️ Đội hình tham chiến</div>
+                <span class="fixed-badge">🔒 Đội hình cốt truyện cố định (không thể thay đổi)</span>
+            </div>
+            <div class="fixed-team-row" id="fixed-team-row"></div>
+        </section>
+
+        <section class="stages-list" id="stages-list"></section>
+
+        <section class="adventure-box" id="adventure-box"></section>
+    </div>
+
+    <script type="module">
+        import { CHARACTERS, CHAR_AVATARS } from "./char/char.js";
+        import { ENEMIES, ENEMY_AVATARS } from "./enemy.js";
+        import {
+            STORY_STAGES,
+            STORY_TEAM_IDS,
+            loadProgress,
+            isStoryStageUnlocked,
+            startAdventureRun,
+        } from "./progression.js";
+        import { generateRandomEnemyWave } from "./battle.js";
+
+        const FEATURE_LABELS = {
+            weakness_badge: "Badge khắc hệ",
+            dmg_taken_breakdown: "Chi tiết DMG Taken",
+            special_stack_ui: "Hiển thị stack đặc biệt",
+            buff_debuff_tab: "Tab Buff/Debuff",
+            side_quests: "Nhiệm vụ phụ",
+            adventure_mode: "Phiêu lưu Ngẫu nhiên",
+            token_shop: "Token Shop",
+        };
+
+        function renderStoryPage() {
+            const progress = loadProgress();
+            document.getElementById("story-token-count").textContent = progress.tokens;
+            document.getElementById("story-progress-sub").textContent =
+                `Tiến độ: ${progress.storyCleared.length} / ${STORY_STAGES.length} màn đã vượt qua`;
+
+            const teamEl = document.getElementById("fixed-team-row");
+            teamEl.innerHTML = STORY_TEAM_IDS.map((id) => {
+                const c = CHARACTERS[id];
+                return `
+                    <div class="member-chip">
+                        <span class="member-avatar">${CHAR_AVATARS[id] || "🧙"}</span>
+                        <div>
+                            <div class="member-name">${c.name}</div>
+                            <div class="member-sub">${c.role} • ${c.damageType}</div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            const stagesEl = document.getElementById("stages-list");
+            stagesEl.innerHTML = STORY_STAGES.map((st) => {
+                const cleared = progress.storyCleared.includes(st.stage);
+                const unlocked = isStoryStageUnlocked(st.stage, progress);
+                const statusCls = cleared ? "cleared" : unlocked ? "ready" : "locked";
+                const statusLabel = cleared ? "✓ Đã qua" : unlocked ? "Sẵn sàng" : "🔒 Chưa mở";
+
+                const enemyTags = st.enemyIds.map((eid) => {
+                    const e = ENEMIES[eid];
+                    return `<span class="meta-tag">${ENEMY_AVATARS[eid] || "👾"} ${e?.name || eid}</span>`;
+                }).join("");
+
+                const unlockTags = (st.unlocks || [])
+                    .map((u) => `<span class="meta-tag">🔓 ${FEATURE_LABELS[u] || u}</span>`)
+                    .join("");
+
+                const tipsHtml = st.tutorialTips.map((t) => `<li>${t}</li>`).join("");
+
+                return `
+                    <article class="stage-card ${statusCls}">
+                        <div class="stage-main">
+                            <div class="stage-head">
+                                <span class="stage-num">MÀN ${st.stage}</span>
+                                <span class="stage-title">${st.title}</span>
+                                <span class="status-pill ${statusCls}">${statusLabel}</span>
+                            </div>
+                            <div style="font-size:12.5px; color:#94a3b8;">${st.subtitle} • Máu địch: <b>${Math.round(st.enemyHpScale * 100)}%</b></div>
+                            <div class="stage-meta">${enemyTags}</div>
+                            <ul class="stage-tips">${tipsHtml}</ul>
+                            <div class="stage-meta">
+                                <span class="meta-tag token">🪙 +${st.tokenReward} Token</span>
+                                ${unlockTags}
+                            </div>
+                        </div>
+                        <div class="stage-side">
+                            <a class="btn-play ${unlocked ? "" : "disabled"}" href="./index.html?mode=story&stage=${st.stage}">
+                                ${cleared ? "🔄 Đánh lại" : unlocked ? "⚔️ Vào trận" : "🔒 Khóa"}
+                            </a>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+
+            const advBox = document.getElementById("adventure-box");
+            if (!progress.adventureUnlocked) {
+                advBox.innerHTML = `
+                    <div>
+                        <div style="font-weight:900; font-size:16px; color:#c084fc;">🧭 PHIÊU LƯU NGẪU NHIÊN (Đang khóa)</div>
+                        <div style="font-size:13px; color:#cbd5e1; margin-top:4px;">Vượt qua <b>Story Màn 5</b> để mở khóa chế độ Phiêu lưu 3–5 chặng và <b>Token Shop</b>.</div>
+                    </div>
+                    <span class="status-pill locked">🔒 Cần thắng Màn 5</span>
+                `;
+            } else {
+                const hasActive = Boolean(progress.activeAdventureRun);
+                advBox.innerHTML = `
+                    <div>
+                        <div style="font-weight:900; font-size:16px; color:#e9d5ff;">🧭 PHIÊU LƯU NGẪU NHIÊN (Đã mở khóa)</div>
+                        <div style="font-size:13px; color:#cbd5e1; margin-top:4px;">
+                            Đã hoàn tất <b>${progress.runsCompleted}</b> chuyến •
+                            ${hasActive
+                                ? `Đang ở chặng ${progress.activeAdventureRun.currentStage}/${progress.activeAdventureRun.totalStages}`
+                                : "Mỗi chuyến 3–5 chặng (chặng cuối là Boss wave)"}
+                        </div>
+                    </div>
+                    <button class="btn-play" id="btn-start-adventure">
+                        ${hasActive ? "▶️ Tiếp tục chuyến đi" : "🧭 Bắt đầu Phiêu lưu"}
+                    </button>
+                `;
+
+                document.getElementById("btn-start-adventure").addEventListener("click", () => {
+                    if (!progress.activeAdventureRun) {
+                        startAdventureRun({ waveGenerator: generateRandomEnemyWave });
+                    }
+                    window.location.href = "./index.html?mode=adventure";
+                });
+            }
+        }
+
+        renderStoryPage();
+        window.addEventListener("focus", renderStoryPage);
+        window.addEventListener("storage", renderStoryPage);
+    </script>
+</body>
+
+</html>

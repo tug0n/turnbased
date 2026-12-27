@@ -106,21 +106,21 @@ function formatStatName(stat) {
 let currentEnemyIds = generateRandomEnemyWave();
 const ROSTER_AVATARS = AVATARS;
 
-// Danh sách đội hình đề cử (đồng bộ từ char-page.js) dùng cho nút Chọn nhanh 4
 const RECOMMENDED_TEAM_PRESETS = [
-  ["char_01", "char_05", "char_04", "char_02"], // Lôi – Hỏa Chí Mạng
-  ["char_01", "char_03", "char_04", "char_07"], // Khống Chế Nguyên Tố (Pháp Sư Lôi)
-  ["char_03", "char_04", "char_05", "char_02"], // Cộng Hưởng Băng / Toàn Diện Đa Hệ
-  ["char_03", "char_06", "char_01", "char_02"], // Đóng Băng Truy Phong
-  ["char_06", "char_08", "char_03", "char_07"], // Truy Phong Spam Ult (Bounce + Giải khống)
-  ["char_06", "char_04", "char_05", "char_02"], // Xuyên Giáp Sốc Sát Thương
-  ["char_01", "char_07", "char_05", "char_04"], // Thuần Lôi – Hỏa Khiên Cứng
-  ["char_06", "char_07", "char_05", "char_03"], // Truy Phong – Lôi Thuẫn Giải Khống
-  ["char_06", "char_08", "char_04", "char_02"], // Bounce Vật Lý – Xạ Công Thần
-  ["char_01", "char_08", "char_07", "char_04"], // Lôi – Xạ Công Thần Bounce
-  ["char_09", "char_06", "char_08", "char_07"], // Hộ Mệnh Truy Phong (Đấu Sĩ + Xuyên Kháng)
-  ["char_09", "char_03", "char_05", "char_02"], // Băng Hỏa Đa Buff (Kích >= 4 Buff)
-  ["char_10", "char_04", "char_01", "char_03"], // Mật Ảnh Đếm Án
+  ["char_01", "char_05", "char_04", "char_02"],
+  ["char_01", "char_03", "char_04", "char_07"],
+  ["char_03", "char_04", "char_05", "char_02"],
+  ["char_03", "char_06", "char_01", "char_02"],
+  ["char_06", "char_08", "char_03", "char_07"],
+  ["char_06", "char_04", "char_05", "char_02"],
+  ["char_01", "char_07", "char_05", "char_04"],
+  ["char_06", "char_07", "char_05", "char_03"],
+  ["char_06", "char_08", "char_04", "char_02"],
+  ["char_01", "char_08", "char_07", "char_04"],
+  ["char_09", "char_06", "char_08", "char_07"],
+  ["char_09", "char_03", "char_05", "char_02"],
+  ["char_10", "char_04", "char_01", "char_03"],
+  ["char_11", "char_05", "char_04", "char_02"],
 ];
 
 const ELEM_CLASS_MAP = {
@@ -138,11 +138,9 @@ let hasShownResultModal = false;
 let resultModalTimer = null;
 let draggedSlotIdx = null;
 
-// Lưu thời điểm bắt đầu chết để animation không bị reset/giật khi render lại
 const dyingStartMap = new Map();
 const hiddenDeadIds = new Set();
 
-// Theo dõi số lượng log mới (chưa đọc) để tô nền vàng nhẹ
 let prevLogCount = 0;
 let prevTopLog = null;
 let unreadLogCount = 0;
@@ -247,12 +245,13 @@ function buildDebuffTooltip(d) {
   }
   if (d.type === EFFECT_TYPES.DOT) {
     const pct = formatDamageMultiplierPercent(d.multiplier);
+    const stacks = d.stacks || 1;
     const raw = Math.round(
       (d.sourceAtk || 0) * normalizeDamageMultiplier(d.multiplier || 0),
     );
     return `<div class="tt-title">${title}</div>
-            <div class="tt-sub">Loại: Sát thương theo lượt (DOT) • Còn ${d.duration} hiệp</div>
-            <div>Cuối mỗi hiệp gây sát thương bằng ${pct}% ATK người thi triển (~${raw} sát thương thô).</div>`;
+            <div class="tt-sub">Loại: Sát thương theo lượt (DOT) • Còn ${d.duration} hiệp${stacks > 1 ? ` • ${stacks} tầng` : ""}</div>
+            <div>Cuối mỗi hiệp gây sát thương bằng ${pct}% ATK người thi triển (~${raw} sát thương thô). Tối đa 25 tầng/mục tiêu.</div>`;
   }
   if (d.bounceBonusStat) {
     return `<div class="tt-title">${title}</div>
@@ -370,7 +369,7 @@ function describeCard(card) {
     if (ef.type === EFFECT_TYPES.STAT_UP) {
       if (ef.isTaunt || ef.id === "taunt") {
         const extra =
-          ef.stat && ef.value !== undefined           ? `, +${ef.value}% ${formatStatName(ef.stat)}` : "";
+          ef.stat && ef.value !== undefined ? `, +${ef.value}% ${formatStatName(ef.stat)}` : "";
         return `Nhận [${ef.name}] (Hút đòn đơn${extra}, ${ef.duration} hiệp)`;
       }
       if (ef.healReceivedBonus || ef.shieldReceivedBonus) {
@@ -414,7 +413,8 @@ function describeCard(card) {
       return `Gắn [${ef.name}] (${ef.duration} hiệp)`;
     }
     if (ef.type === EFFECT_TYPES.DOT) {
-      return `Gắn [${ef.name}] (${formatDamageMultiplierPercent(ef.multiplier)}% ATK, ${ef.duration} hiệp)`;
+      const stacks = ef.stacksToApply || 1;
+      return `Gắn ${stacks} tầng [${ef.name}] (${formatDamageMultiplierPercent(ef.multiplier)}% ATK, ${ef.duration} hiệp, tối đa ${ef.maxStacksPerTarget || 25})`;
     }
     if (ef.type === EFFECT_TYPES.CLEANSE) {
       return `Xóa ${ef.count || 1} debuff${ef.prioritizeControl ? " (ưu tiên Khống chế)" : ""}`;
@@ -442,6 +442,18 @@ function describeCard(card) {
       card.consumeStackBonusDamage.multiplierPerStack,
     );
     effectParts.push(`Tiêu hao Hỏa Nộ: gây ${pct}% ATK/tầng`);
+  }
+  if (card.detonateDot) {
+    const bonus = card.detonateDot.bonusMultiplier || 0;
+    const bonusText = bonus > 0 ? `+${bonus}% ATK/tầng, ` : "";
+    effectParts.push(
+      `Kích nổ Thiêu đốt (${bonusText}-${card.detonateDot.reduceDurationBy} hiệp)`,
+    );
+  }
+  if (card.perTargetDotMultiplier) {
+    effectParts.push(
+      `Gây ${card.perTargetDotMultiplier.multiplierPerStack}% ATK DOT × số tầng Thiêu đốt (tối đa ${card.perTargetDotMultiplier.maxStacksCounted || 25})`,
+    );
   }
 
   const dmgText = card.multiplier
@@ -495,7 +507,48 @@ function renderTags(unit) {
       tooltip: buildBuffTooltip(b),
     });
   }
+
+  // Gom các DOT cùng id để hiển thị số tầng gọn (VD: Thiêu đốt x5)
+  const groupedDots = new Map();
+  const otherDebuffs = [];
   for (const d of unit.debuffs) {
+    if (d.type === EFFECT_TYPES.DOT) {
+      const prev = groupedDots.get(d.id);
+      if (prev) {
+        prev.count += 1;
+        prev.maxDur = Math.max(prev.maxDur, d.duration);
+        prev.items.push(d);
+      } else {
+        groupedDots.set(d.id, {
+          id: d.id,
+          name: d.name,
+          count: 1,
+          maxDur: d.duration,
+          items: [d],
+        });
+      }
+    } else {
+      otherDebuffs.push(d);
+    }
+  }
+
+  for (const g of groupedDots.values()) {
+    const label =
+      g.count > 1
+        ? `${g.name} x${g.count} (${g.maxDur}t)`
+        : `${g.name} (${g.maxDur}t)`;
+    const tt = g.items
+      .slice(0, 3)
+      .map((it) => buildDebuffTooltip({ ...it, stacks: g.count }))
+      .join('<div class="tt-divider"></div>');
+    items.push({
+      cls: "debuff",
+      label,
+      tooltip: tt,
+    });
+  }
+
+  for (const d of otherDebuffs) {
     items.push({
       cls: "debuff",
       label: `${d.name} (${d.duration}t)`,
@@ -895,7 +948,6 @@ function pickRandomRecommendedTeam() {
 function renderTeamSelectModal() {
   tooltip.style.display = "none";
 
-  // 1. Xem trước kẻ địch & điểm yếu
   const uniqueCounts = {};
   currentEnemyIds.forEach((id) => {
     uniqueCounts[id] = (uniqueCounts[id] || 0) + 1;
@@ -918,7 +970,6 @@ function renderTeamSelectModal() {
     })
     .join("");
 
-  // 2. 4 slot đã chọn (Hỗ trợ kéo thả đổi vị trí xuất trận)
   selectedTeamSlots.innerHTML = Array.from({ length: MAX_SLOTS })
     .map((_, slotIdx) => {
       const cid = selectedTeamIds[slotIdx];
@@ -941,7 +992,6 @@ function renderTeamSelectModal() {
     })
     .join("");
 
-  // Click nút ✕ để gỡ khỏi đội (KHÔNG random lại kẻ địch)
   selectedTeamSlots.querySelectorAll("[data-remove-char]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -951,7 +1001,6 @@ function renderTeamSelectModal() {
     });
   });
 
-  // Sự kiện kéo thả đổi vị trí giữa các slot
   selectedTeamSlots.querySelectorAll(".team-slot-box").forEach((slotEl) => {
     const idx = Number(slotEl.dataset.slotIdx);
 
@@ -995,7 +1044,6 @@ function renderTeamSelectModal() {
     });
   });
 
-  // 3. Danh sách toàn bộ nhân vật trong char.js
   rosterGrid.innerHTML = Object.values(CHARACTERS)
     .map((c) => {
       const orderIdx = selectedTeamIds.indexOf(c.id);
@@ -1041,7 +1089,6 @@ function renderTeamSelectModal() {
     });
   });
 
-  // 4. Cập nhật badge & nút Bắt đầu
   teamCountBadge.textContent = `${selectedTeamIds.length} / ${MAX_SLOTS}`;
   teamCountBadge.classList.toggle("full", selectedTeamIds.length === MAX_SLOTS);
   btnStartBattle.disabled = selectedTeamIds.length === 0;
@@ -1391,5 +1438,4 @@ btnReset.addEventListener("click", () => openTeamSelectModal(true));
 btnPrevAlly.addEventListener("click", () => cycleAlly(-1));
 btnNextAlly.addEventListener("click", () => cycleAlly(1));
 
-// Mở bảng chọn đội hình ngay khi vào trang
 openTeamSelectModal(false);

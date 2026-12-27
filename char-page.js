@@ -1,31 +1,18 @@
-import { CHARACTERS, CARDS, PASSIVES, STIGMATA, RELICS, ORBS } from "./char/char.js";
+import {
+  CHARACTERS,
+  CARDS,
+  PASSIVES,
+  STIGMATA,
+  RELICS,
+  ORBS,
+  CHAR_AVATARS,
+} from "./char/char.js";
 import { STATS, EFFECT_TYPES, OPS, TRIGGERS } from "./constants.js";
-import { DAMAGE_TYPES } from "./info.js";
+import { DAMAGE_TYPES, CARD_ICONS } from "./info.js";
 
 const charListEl = document.getElementById("char-list");
 const charDetailEl = document.getElementById("char-detail");
 const rosterCountEl = document.getElementById("roster-count");
-
-const CHAR_AVATARS = {
-  char_01: "⚡",
-  char_02: "🍃",
-  char_03: "❄️",
-  char_04: "🔮",
-  char_05: "☄️",
-  char_06: "🌪️",
-  char_07: "🌩️",
-  char_08: "🏹",
-  char_09: "🌂",
-  char_10: "🗡️",
-};
-
-const CARD_ICONS = {
-  Attack: "⚔️",
-  Debuff: "🌀",
-  Buff: "✨",
-  Defense: "🛡️",
-  Ultimate: "🌩️",
-};
 
 const ELEM_CLASS_MAP = {
   [DAMAGE_TYPES.FIRE]: "elem-fire",
@@ -204,6 +191,14 @@ const RECOMMENDED_TEAMS = {
       note: "Nhà tiên tri và Pháp Sư Lôi bổ sung debuff cùng khiên/giải khống chế; Chiến binh Lá duy trì hồi máu và khiên để Mật Ảnh có thời gian dồn debuff lên mục tiêu.",
     },
   ],
+  char_11: [
+    {
+      name: "Đội Hình Hỏa Luân DOT",
+      tag: "DOT thuần • No-Crit",
+      members: ["char_11", "char_05", "char_04", "char_02"],
+      note: "Hỏa Thuật Sĩ rải Thiêu đốt hỗ trợ nhồi tầng, Nhà tiên tri tăng sát thương nhận vào và hút đòn, Chiến binh Lá bảo kê để Hỏa Luân Diệt tích tầng và kích nổ.",
+    },
+  ],
 };
 
 function computeFullStats(tpl) {
@@ -355,7 +350,12 @@ function describeCardFull(card) {
       return `Gắn [${ef.name}] trong ${ef.duration} hiệp (mất lượt hành động)`;
     }
     if (ef.type === EFFECT_TYPES.DOT) {
-      return `Gắn [${ef.name}] gây ${formatDamageMultiplierPercent(ef.multiplier)}% ATK vào cuối mỗi hiệp trong ${ef.duration} hiệp`;
+      const stacks = ef.stacksToApply || 1;
+      const stackText = stacks > 1 ? `${stacks} tầng ` : "";
+      const capText = ef.maxStacksPerTarget
+        ? ` (tối đa ${ef.maxStacksPerTarget} tầng)`
+        : "";
+      return `Gắn ${stackText}[${ef.name}] gây ${formatDamageMultiplierPercent(ef.multiplier)}% ATK vào cuối mỗi hiệp trong ${ef.duration} hiệp${capText}`;
     }
     if (ef.type === EFFECT_TYPES.CLEANSE) {
       return `Xóa ${ef.count || 1} debuff${ef.prioritizeControl ? " (ưu tiên hiệu ứng Khống chế)" : " ngẫu nhiên"}`;
@@ -388,9 +388,25 @@ function describeCardFull(card) {
       `Tiêu hao toàn bộ tầng Hỏa Nộ để bắn thêm 1 đòn đơn mục tiêu gây ${pct}% ATK × số tầng`,
     );
   }
+  if (card.detonateDot) {
+    const bonus = card.detonateDot.bonusMultiplier || 0;
+    const bonusText = bonus > 0 ? `+${bonus}% ATK/tầng, ` : "";
+    effectParts.push(
+      `Kích nổ toàn bộ tầng Thiêu đốt trên mục tiêu (${bonusText}giảm ${card.detonateDot.reduceDurationBy || 1} hiệp)`,
+    );
+  }
+  if (card.perTargetDotMultiplier) {
+    effectParts.push(
+      `Gây ${card.perTargetDotMultiplier.multiplierPerStack}% ATK sát thương DOT × số tầng Thiêu đốt trên mỗi mục tiêu (tối đa ${card.perTargetDotMultiplier.maxStacksCounted || 25} tầng)`,
+    );
+  }
 
+  const targetCountNote =
+    card.targetCount === 3 ? " (mục tiêu giữa và 2 kẻ địch liền kề)" : "";
+  const dotNoCritNote =
+    card.isDotDamage || card.noCrit ? " (sát thương DOT, không Crit)" : "";
   const dmgText = card.multiplier
-    ? `Gây ${formatDamageMultiplierPercent(card.multiplier)}% ATK sát thương${card.targetCount === 3 ? " (mục tiêu giữa và 2 kẻ địch liền kề)" : ""}`
+    ? `Gây ${formatDamageMultiplierPercent(card.multiplier)}% ATK sát thương${targetCountNote}${card.isDotDamage ? " DOT (không Crit)" : ""}`
     : null;
 
   if (card.applyEffectsBeforeDamage) {
@@ -401,7 +417,14 @@ function describeCardFull(card) {
     if (effectParts.length) parts.push(...effectParts);
   }
 
-  return parts.join(". ") + ".";
+  if (!card.multiplier && targetCountNote) {
+    parts.push(`Áp dụng lên tối đa 3 kẻ địch${targetCountNote}`);
+  }
+  if (!card.multiplier && card.perTargetDotMultiplier && dotNoCritNote) {
+    parts.push("Không thể Chí mạng");
+  }
+
+  return parts.length ? parts.join(". ") + "." : "—";
 }
 
 function summarizeRelicTotals(relic) {

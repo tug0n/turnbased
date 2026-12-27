@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Token Shop — Turn-Based Battle Arena</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" />
+    <link rel="stylesheet" href="./fantasy-theme.css" />
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Segoe UI", sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: #060913;
+            color: #f8fafc;
+            padding: 18px 16px 40px;
+        }
+
+        .page-wrap {
+            max-width: 1120px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .topbar {
+            background: rgba(15, 23, 42, 0.94);
+            border: 1px solid rgba(250, 204, 21, 0.35);
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .topbar-title {
+            font-size: 19px;
+            font-weight: 900;
+            color: #fde047;
+        }
+
+        .topbar-sub {
+            font-size: 12.5px;
+            color: #cbd5e1;
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .token-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            border-radius: 999px;
+            background: rgba(120, 53, 15, 0.72);
+            border: 1px solid #facc15;
+            color: #fef08a;
+            font-weight: 900;
+            font-size: 14px;
+        }
+
+        .nav-btn {
+            text-decoration: none;
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-weight: 700;
+            font-size: 12.5px;
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            transition: 0.15s;
+        }
+
+        .nav-btn:hover {
+            filter: brightness(1.1);
+            color: #fff;
+        }
+
+        .nav-btn.active {
+            background: linear-gradient(135deg, #d97706, #b45309);
+            border-color: #fde047;
+            color: #fff;
+        }
+
+        .status-toast {
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            display: none;
+        }
+
+        .status-toast.ok {
+            display: block;
+            background: rgba(22, 101, 52, 0.65);
+            border: 1px solid #4ade80;
+            color: #dcfce7;
+        }
+
+        .status-toast.err {
+            display: block;
+            background: rgba(127, 29, 29, 0.65);
+            border: 1px solid #f87171;
+            color: #fee2e2;
+        }
+
+        .locked-panel {
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px dashed rgba(245, 158, 11, 0.55);
+            border-radius: 14px;
+            padding: 36px 24px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .shop-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 14px;
+        }
+
+        .shop-card {
+            background: rgba(15, 23, 42, 0.94);
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .shop-card.owned {
+            border-color: rgba(74, 222, 128, 0.5);
+            opacity: 0.85;
+        }
+
+        .shop-card-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .shop-avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            background: rgba(10, 15, 28, 0.85);
+            border: 1px solid #475569;
+        }
+
+        .shop-name {
+            font-size: 16px;
+            font-weight: 900;
+        }
+
+        .shop-sub {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .shop-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .shop-tag {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid #475569;
+            color: #e2e8f0;
+        }
+
+        .shop-footer {
+            margin-top: auto;
+            padding-top: 8px;
+            border-top: 1px dashed #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .price-text {
+            font-size: 14px;
+            font-weight: 900;
+            color: #fde047;
+        }
+
+        .btn-buy {
+            border: none;
+            border-radius: 8px;
+            padding: 7px 14px;
+            font-weight: 800;
+            font-size: 12.5px;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #0f172a;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+
+        .btn-buy:disabled {
+            background: #334155;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .owned-badge {
+            font-size: 12px;
+            font-weight: 800;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(22, 101, 52, 0.65);
+            border: 1px solid #4ade80;
+            color: #bbf7d0;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page-wrap">
+        <header class="topbar">
+            <div>
+                <div class="topbar-title">🛒 TOKEN SHOP</div>
+                <div class="topbar-sub">Dùng Token kiếm được từ Story Mode & Phiêu lưu để mở khóa chiến binh mới</div>
+            </div>
+            <div class="topbar-actions">
+                <span class="token-pill">🪙 <span id="shop-token-count">0</span> Token</span>
+                <a class="nav-btn" href="./home.html">🏠 Sảnh chờ</a>
+                <a class="nav-btn" href="./story.html">🗺️ Story</a>
+                <a class="nav-btn active" href="./shop.html">🛒 Token Shop</a>
+                <a class="nav-btn" href="./char.html">🧙 Nhân vật</a>
+            </div>
+        </header>
+
+        <div id="shop-toast" class="status-toast"></div>
+        <main id="shop-content"></main>
+    </div>
+
+    <script type="module">
+        import { CHAR_AVATARS } from "./char/char.js";
+        import {
+            loadProgress,
+            getShopCatalog,
+            buyCharacterInShop,
+        } from "./progression.js";
+
+        const toastEl = document.getElementById("shop-toast");
+        const contentEl = document.getElementById("shop-content");
+        const tokenEl = document.getElementById("shop-token-count");
+
+        function showToast(msg, isOk = true) {
+            toastEl.textContent = msg;
+            toastEl.className = `status-toast ${isOk ? "ok" : "err"}`;
+        }
+
+        function renderShop() {
+            const progress = loadProgress();
+            tokenEl.textContent = progress.tokens;
+
+            const isUnlocked =
+                progress.adventureUnlocked ||
+                progress.unlockedFeatures.includes("token_shop");
+
+            if (!isUnlocked) {
+                contentEl.innerHTML = `
+                    <div class="locked-panel">
+                        <div style="font-size:40px;">🔒</div>
+                        <div style="font-size:18px; font-weight:900; color:#fde047;">Token Shop chưa mở khóa</div>
+                        <div style="font-size:13.5px; color:#cbd5e1; max-width:480px;">
+                            Hãy vượt qua <b>Story Màn 5 (Cao Trào Biên Giới)</b> để mở khóa Token Shop và nhận Token khởi đầu mua chiến binh mới.
+                        </div>
+                        <a class="btn-buy" style="text-decoration:none; padding:10px 18px;" href="./story.html">🗺️ Đi tới Story Mode</a>
+                    </div>
+                `;
+                return;
+            }
+
+            const catalog = getShopCatalog(progress);
+            const unowned = catalog.filter((i) => !i.owned);
+            const owned = catalog.filter((i) => i.owned);
+
+            const makeCard = (item) => `
+                <div class="shop-card ${item.owned ? "owned" : ""}">
+                    <div class="shop-card-top">
+                        <div class="shop-avatar">${CHAR_AVATARS[item.charId] || "🧙"}</div>
+                        <div>
+                            <div class="shop-name">${item.name}</div>
+                            <div class="shop-sub">${item.role} • ${item.damageType}</div>
+                        </div>
+                    </div>
+                    <div class="shop-tags">
+                        <span class="shop-tag">Bậc: ${item.tier}</span>
+                        <span class="shop-tag">${item.owned ? "Đã mở khóa" : item.canAfford ? "Đủ Token" : "Thiếu Token"}</span>
+                    </div>
+                    <div class="shop-footer">
+                        <span class="price-text">🪙 ${item.price}</span>
+                        ${item.owned
+                            ? `<span class="owned-badge">✓ Đã sở hữu</span>`
+                            : `<button class="btn-buy" data-buy-char="${item.charId}" ${item.canAfford ? "" : "disabled"}>
+                                   ${item.canAfford ? "Mua ngay" : "Chưa đủ"}
+                               </button>`}
+                    </div>
+                </div>
+            `;
+
+            contentEl.innerHTML = `
+                <div style="margin-bottom:14px; font-size:13px; color:#cbd5e1;">
+                    Chưa sở hữu: <b>${unowned.length}</b> • Đã mua từ Shop: <b>${owned.length}</b>
+                    ${progress.tokens === 0 ? " • <i>Hiện bạn chưa có Token, hãy đi Story hoặc Phiêu lưu để kiếm thêm!</i>" : ""}
+                </div>
+                <div class="shop-grid">
+                    ${[...unowned, ...owned].map(makeCard).join("")}
+                </div>
+            `;
+
+            contentEl.querySelectorAll("[data-buy-char]").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const res = buyCharacterInShop(btn.dataset.buyChar);
+                    if (res.ok) {
+                        showToast(`✅ Đã mua ${res.name} (-${res.pricePaid} Token). Còn lại: ${res.remainingTokens} Token.`, true);
+                    } else {
+                        showToast(`⚠️ ${res.reason}`, false);
+                    }
+                    renderShop();
+                });
+            });
+        }
+
+        renderShop();
+        window.addEventListener("focus", renderShop);
+        window.addEventListener("storage", renderShop);
+    </script>
+</body>
+
+</html>

@@ -45,7 +45,7 @@
             position: relative;
             z-index: 10;
             width: 100%;
-            max-width: 820px;
+            max-width: 900px;
             background: linear-gradient(165deg, rgba(15, 23, 42, 0.92), rgba(7, 11, 24, 0.96));
             border: 1px solid rgba(56, 189, 248, 0.35);
             border-radius: 22px;
@@ -120,16 +120,22 @@
 
         .lobby-actions {
             width: 100%;
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        @media (max-width: 640px) {
+            .lobby-actions {
+                grid-template-columns: 1fr;
+            }
         }
 
         .menu-card {
             text-decoration: none;
             color: #f8fafc;
             border-radius: 16px;
-            padding: 26px 22px;
+            padding: 24px 20px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -138,6 +144,7 @@
             transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, filter 0.2s ease;
             position: relative;
             overflow: hidden;
+            height: 100%;
         }
 
         .menu-card:hover {
@@ -154,6 +161,28 @@
         .menu-card.char-btn:hover {
             border-color: #38bdf8;
             box-shadow: 0 18px 40px rgba(56, 189, 248, 0.34);
+        }
+
+        .menu-card.story-btn {
+            background: linear-gradient(155deg, rgba(88, 28, 135, 0.55), rgba(30, 27, 75, 0.92), rgba(15, 23, 42, 0.96));
+            border-color: rgba(192, 132, 252, 0.55);
+            box-shadow: 0 12px 32px rgba(147, 51, 234, 0.22);
+        }
+
+        .menu-card.story-btn:hover {
+            border-color: #d8b4fe;
+            box-shadow: 0 18px 40px rgba(192, 132, 252, 0.34);
+        }
+
+        .menu-card.shop-btn {
+            background: linear-gradient(155deg, rgba(6, 95, 70, 0.55), rgba(15, 23, 42, 0.96));
+            border-color: rgba(52, 211, 153, 0.55);
+            box-shadow: 0 12px 32px rgba(16, 185, 129, 0.22);
+        }
+
+        .menu-card.shop-btn:hover {
+            border-color: #6ee7b7;
+            box-shadow: 0 18px 40px rgba(52, 211, 153, 0.34);
         }
 
         .menu-card.battle-btn {
@@ -190,6 +219,14 @@
             color: #7dd3fc;
         }
 
+        .story-btn .menu-title {
+            color: #e9d5ff;
+        }
+
+        .shop-btn .menu-title {
+            color: #6ee7b7;
+        }
+
         .battle-btn .menu-title {
             color: #fde047;
         }
@@ -198,6 +235,7 @@
             font-size: 13px;
             color: #cbd5e1;
             line-height: 1.5;
+            flex: 1;
         }
 
         .menu-cta {
@@ -226,7 +264,7 @@
             <section class="lobby-hero">
                 <div class="lobby-badge">⚔️ Sảnh Chờ Chiến Đấu</div>
                 <h1>TURN-BASED<br />BATTLE ARENA</h1>
-                <p>Tra cứu chiến binh, chuẩn bị đội hình và bước vào trận chiến theo lượt.</p>
+                <p>Tra cứu chiến binh, theo dõi cốt truyện, mua sắm ở cửa hàng và bước vào trận chiến theo lượt.</p>
             </section>
 
             <section class="lobby-stats-bar" id="lobby-stats-bar" aria-label="Thông tin chiến trường">
@@ -237,25 +275,36 @@
         </div>
 
         <nav class="lobby-actions" aria-label="Chọn khu vực">
+            <a class="menu-card story-btn" href="./story.html">
+                <div class="menu-icon" aria-hidden="true">📖</div>
+                <div class="menu-title">STORY MODE</div>
+                <div class="menu-desc">Vượt 5 màn cốt truyện hướng dẫn cơ chế với 4 chiến binh khởi đầu và mở khóa chế độ phiêu lưu.</div>
+                <div class="menu-cta btn btn-sm">Vào cốt truyện →</div>
+            </a>
+
+            <a class="menu-card shop-btn" href="./shop.html">
+                <div class="menu-icon" aria-hidden="true">🛒</div>
+                <div class="menu-title">CỬA HÀNG</div>
+                <div class="menu-desc">Dùng Token cày được từ phiêu lưu để mở khóa thêm chiến binh mới cho đội hình của bạn.</div>
+                <div class="menu-cta btn btn-sm">Mở cửa hàng →</div>
+            </a>
+
             <a class="menu-card char-btn" href="./char.html">
                 <div class="menu-icon" aria-hidden="true">🧙</div>
                 <div class="menu-title">NHÂN VẬT</div>
-                <div class="menu-desc">Xem toàn bộ danh sách chiến binh, chỉ số tổng hợp, kỹ năng, Vết thánh, Thánh
-                    tích, Tinh cầu và team đề cử.</div>
+                <div class="menu-desc">Xem danh sách chiến binh đã sở hữu, chỉ số tổng hợp, kỹ năng, Vết thánh, Thánh tích và Tinh cầu.</div>
                 <div class="menu-cta btn btn-sm">Mở thư viện →</div>
             </a>
 
             <a class="menu-card battle-btn" href="./index.html">
                 <div class="menu-icon" aria-hidden="true">⚔️</div>
                 <div class="menu-title">VÀO TRẬN</div>
-                <div class="menu-desc">Lập đội hình 4 nhân vật, xem trước điểm yếu của đội hình quái ngẫu nhiên và bắt
-                    đầu giao tranh theo lượt.</div>
+                <div class="menu-desc">Lập đội hình 4 nhân vật, xem trước điểm yếu của đội hình quái ngẫu nhiên và bắt đầu giao tranh theo lượt.</div>
                 <div class="menu-cta btn btn-sm">Chiến đấu ngay →</div>
             </a>
         </nav>
 
-        <footer class="lobby-footer"><span aria-hidden="true">📜</span> Mẹo chiến thuật: Xem trước cơ chế và đội hình
-            đề cử để tối ưu chuỗi combo.</footer>
+        <footer class="lobby-footer"><span aria-hidden="true">📜</span> Mẹo chiến thuật: Hoàn thành Story Mode để mở khóa Phiêu lưu &amp; tối ưu chuỗi combo.</footer>
     </main>
 
     <script type="module">
