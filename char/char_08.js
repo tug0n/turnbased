@@ -15,7 +15,7 @@ export const CHAR_08 = {
     [STATS.DEF]: 290,
     [STATS.CRIT_RATE]: 30,
     [STATS.CRIT_DMG]: 150,
-    [STATS.MAX_MOXIE]: 6,
+    [STATS.MAX_MOXIE]: 5,
   },
 
   cards: ["08_skill1", "08_skill2", "08_skill3"],
@@ -70,7 +70,7 @@ export const CARDS_08 = {
     costType: STATS.AP,
     cost: 1,
     target: "SINGLE",
-    multiplier: 125, // 125% ATK lên mục tiêu chỉ định (tính là Bounce Attack)
+    multiplier: 150, // 125% ATK lên mục tiêu chỉ định (tính là Bounce Attack)
     isBounceAttack: true,
     freeApWithStack: "bullseyed", // Có Bách Phát Bách Trúng -> 0 AP, vẫn hồi 1 Moxie
     effects: [
@@ -78,7 +78,7 @@ export const CARDS_08 = {
         id: "archer_bounce_hit",
         name: "Mũi Tên Nảy",
         type: EFFECT_TYPES.BOUNCE_DAMAGE,
-        multiplier: 125, // +125% ATK lên 1 kẻ địch ngẫu nhiên
+        multiplier: 150, // +125% ATK lên 1 kẻ địch ngẫu nhiên
         count: 1,
       },
     ],
@@ -88,7 +88,7 @@ export const CARDS_08 = {
     name: "Bách Phát Bách Trúng",
     type: "Buff",
     costType: STATS.MOXIE,
-    cost: 6,
+    cost: 5,
     target: "SELF",
     gainStack: { id: "bullseyed", amount: 2 }, // Nhận 2 stack (tối đa 2)
     effects: [

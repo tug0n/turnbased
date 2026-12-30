@@ -251,7 +251,7 @@ function buildDebuffTooltip(d) {
     );
     return `<div class="tt-title">${title}</div>
             <div class="tt-sub">Loại: Sát thương theo lượt (DOT) • Còn ${d.duration} hiệp${stacks > 1 ? ` • ${stacks} tầng` : ""}</div>
-            <div>Cuối mỗi hiệp gây sát thương bằng ${pct}% ATK người thi triển (~${raw} sát thương thô). Tối đa 25 tầng/mục tiêu.</div>`;
+            <div>Cuối mỗi hiệp gây sát thương bằng ${pct}% ATK người thi triển (~${raw} sát thương thô). Tối đa 20 tầng/mục tiêu.</div>`;
   }
   if (d.bounceBonusStat) {
     return `<div class="tt-title">${title}</div>
@@ -414,7 +414,7 @@ function describeCard(card) {
     }
     if (ef.type === EFFECT_TYPES.DOT) {
       const stacks = ef.stacksToApply || 1;
-      return `Gắn ${stacks} tầng [${ef.name}] (${formatDamageMultiplierPercent(ef.multiplier)}% ATK, ${ef.duration} hiệp, tối đa ${ef.maxStacksPerTarget || 25})`;
+      return `Gắn ${stacks} tầng [${ef.name}] (${formatDamageMultiplierPercent(ef.multiplier)}% ATK, ${ef.duration} hiệp, tối đa ${ef.maxStacksPerTarget || 20})`;
     }
     if (ef.type === EFFECT_TYPES.CLEANSE) {
       return `Xóa ${ef.count || 1} debuff${ef.prioritizeControl ? " (ưu tiên Khống chế)" : ""}`;
@@ -452,7 +452,7 @@ function describeCard(card) {
   }
   if (card.perTargetDotMultiplier) {
     effectParts.push(
-      `Gây ${card.perTargetDotMultiplier.multiplierPerStack}% ATK DOT × số tầng Thiêu đốt (tối đa ${card.perTargetDotMultiplier.maxStacksCounted || 25})`,
+      `Gây ${card.perTargetDotMultiplier.multiplierPerStack}% ATK DOT × số tầng Thiêu đốt (tối đa ${card.perTargetDotMultiplier.maxStacksCounted || 20})`,
     );
   }
 

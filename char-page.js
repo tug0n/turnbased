@@ -397,7 +397,7 @@ function describeCardFull(card) {
   }
   if (card.perTargetDotMultiplier) {
     effectParts.push(
-      `Gây ${card.perTargetDotMultiplier.multiplierPerStack}% ATK sát thương DOT × số tầng Thiêu đốt trên mỗi mục tiêu (tối đa ${card.perTargetDotMultiplier.maxStacksCounted || 25} tầng)`,
+      `Gây ${card.perTargetDotMultiplier.multiplierPerStack}% ATK sát thương DOT × số tầng Thiêu đốt trên mỗi mục tiêu (tối đa ${card.perTargetDotMultiplier.maxStacksCounted || 20} tầng)`,
     );
   }
 

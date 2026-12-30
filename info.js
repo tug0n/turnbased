@@ -218,7 +218,7 @@ export const EFFECT_INFO = {
     icon: "🔥",
     category: "DOT (Thiêu đốt)",
     description:
-      "Gây sát thương theo lượt cuối hiệp (mặc định 25% ATK). Có thể xếp chồng độc lập tối đa 25 tầng trên mỗi mục tiêu.",
+      "Gây sát thương theo lượt cuối hiệp (mặc định 25% ATK). Có thể xếp chồng độc lập tối đa 20 tầng trên mỗi mục tiêu.",
   },
 };
 
